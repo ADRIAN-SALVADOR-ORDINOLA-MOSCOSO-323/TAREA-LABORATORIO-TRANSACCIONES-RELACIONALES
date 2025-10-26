@@ -1,0 +1,100 @@
+-- Ejercicio 1: Control básico de transacciones
+SET SERVEROUTPUT ON;
+
+BEGIN
+    -- Aumentar salario 10% departamento 90
+    UPDATE employees
+    SET salary = salary * 1.10
+    WHERE department_id = 90;
+
+    SAVEPOINT punto1;
+
+    -- Aumentar salario 5% departamento 60
+    UPDATE employees
+    SET salary = salary * 1.05
+    WHERE department_id = 60;
+
+    -- Revertir al punto1 (anula cambio del depto 60)
+    ROLLBACK TO punto1;
+
+    -- Confirmar cambios (solo depto 90 permanece)
+    COMMIT;
+
+    DBMS_OUTPUT.PUT_LINE('Transacción completada con éxito.');
+END;
+/
+
+
+-- Ejercicio 2: Bloqueos entre sesiones
+UPDATE employees
+SET salary = salary + 500
+WHERE employee_id = 103;
+-- No ejecutar COMMIT todavía
+
+UPDATE employees
+SET salary = salary + 200
+WHERE employee_id = 103;
+-- Quedará bloqueada hasta que la sesión 1 haga COMMIT o ROLLBACK
+
+ROLLBACK;
+
+
+-- Ejercicio 3: Transacción controlada con bloque PL/SQL
+SET SERVEROUTPUT ON;
+
+DECLARE
+    v_emp_id     employees.employee_id%TYPE := 104;
+    v_old_dept   employees.department_id%TYPE;
+    v_new_dept   employees.department_id%TYPE := 110;
+BEGIN
+    -- Guardar departamento anterior
+    SELECT department_id INTO v_old_dept
+    FROM employees
+    WHERE employee_id = v_emp_id;
+
+    -- Actualizar el empleado
+    UPDATE employees
+    SET department_id = v_new_dept
+    WHERE employee_id = v_emp_id;
+
+    -- Registrar en JOB_HISTORY
+    INSERT INTO job_history (employee_id, start_date, end_date, job_id, department_id)
+    VALUES (v_emp_id, SYSDATE - 30, SYSDATE, 'IT_PROG', v_old_dept);
+
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('Transferencia realizada y registrada correctamente.');
+EXCEPTION
+    WHEN OTHERS THEN
+        ROLLBACK;
+        DBMS_OUTPUT.PUT_LINE('Error en la transacción: ' || SQLERRM);
+END;
+/
+
+-- Ejercicio 4: SAVEPOINT y reversión parcial
+SET SERVEROUTPUT ON;
+
+BEGIN
+    -- Aumento 8% depto 100
+    UPDATE employees
+    SET salary = salary * 1.08
+    WHERE department_id = 100;
+    SAVEPOINT A;
+
+    -- Aumento 5% depto 80
+    UPDATE employees
+    SET salary = salary * 1.05
+    WHERE department_id = 80;
+    SAVEPOINT B;
+
+    -- Eliminación depto 50
+    DELETE FROM employees
+    WHERE department_id = 50;
+
+    -- Revertir hasta B (anula eliminación, mantiene cambios anteriores)
+    ROLLBACK TO B;
+
+    COMMIT;
+
+    DBMS_OUTPUT.PUT_LINE('Transacción finalizada con éxito.');
+END;
+/
